@@ -53,3 +53,71 @@ def generate_transaction() -> dict:
         "voucherCode": random.choice(['', 'DISCOUNT10', '']),
         'affiliateId': fake.uuid4()
     }
+
+
+
+def create_table(conn: psycopg2.extensions.connection) -> None:
+    """
+    Creates the 'transactions' table in the PostgreSQL database.
+
+    This function defines the schema for incoming transaction data and ensures
+    the table exists before data insertion begins. It uses a context manager
+    for the database cursor to guarantee proper resource cleanup even if
+    the execution fails.
+
+    Args:
+        conn (psycopg2.extensions.connection): An active database connection object.
+
+    Raises:
+        psycopg2.DatabaseError: If the table creation query fails.
+    """
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS transactions
+            (
+                transaction_id VARCHAR(36) PRIMARY KEY,
+                user_id VARCHAR(255),
+                timestamp TIMESTAMP WITH TIME ZONE,
+                amount DECIMAL (10, 2),
+                currency VARCHAR(3),
+                city VARCHAR(255),
+                country VARCHAR(255),
+                merchant_name VARCHAR(255),
+                payment_method VARCHAR(50),
+                ip_address VARCHAR(45),
+                voucher_code VARCHAR(50),
+                affiliate_id VARCHAR(36)
+            )
+            """
+        )
+
+    conn.commit()
+
+if __name__ == "__main__":
+    conn = psycopg2.connect(
+        host='localhost',
+        database='financial_db',
+        user='postgres',
+        password='postgres',
+        port=5433
+    )
+
+    create_table(conn)
+
+    transaction = generate_transaction()
+    print(transaction)
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO transactions(transaction_id, user_id, timestamp, amount, currency, city, country, merchant_name, payment_method, 
+            ip_address, affiliate_id, voucher_code)
+            VALUES (%s, %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            """, (transaction["transactionId"], transaction["userId"], transaction["timestamp"],
+                  transaction["amount"], transaction["currency"], transaction["city"], transaction["country"],
+                  transaction["merchantName"], transaction["paymentMethod"], transaction["ipAddress"],
+                  transaction["affiliateId"], transaction["voucherCode"])
+        )
+
+        conn.commit()
